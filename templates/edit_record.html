@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Редактирование записи - {{ table_name }}</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        h1 { color: #333; }
+        .nav-buttons {
+            margin-bottom: 20px;
+        }
+        .btn {
+            display: inline-block;
+            padding: 8px 16px;
+            margin-right: 10px;
+            background-color: #3498db;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        .btn:hover { background-color: #2980b9; }
+        .btn-secondary {
+            background-color: #95a5a6;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #333;
+        }
+        input[type="text"],
+        input[type="number"],
+        textarea,
+        select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        textarea { height: 60px; }
+        input[type="checkbox"] { width: auto; margin-right: 10px; }
+        .field-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .icon-preview {
+            width: 45px;
+            height: 45px;
+            object-fit: cover;
+            border-radius: 4px;
+            margin-right: 10px;
+        }
+        .submit-btn {
+            background-color: #27ae60;
+            padding: 10px 20px;
+            font-size: 16px;
+        }
+        .submit-btn:hover { background-color: #219a52; }
+    </style>
+</head>
+<body>
+    <h1>Редактирование записи в {{ table_name }}</h1>
+    
+    <div class="nav-buttons">
+        <a href="{{ url_for('view_table', table_name=table_name) }}" class="btn">← Назад к списку</a>
+    </div>
+    
+    <form method="post" enctype="multipart/form-data">
+        {% for col in columns %}
+        <div class="form-group">
+            <label for="{{ col }}">{{ col }}</label>
+            
+            {% if col == 'icon_path' and record.__getattribute__(col) %}
+                {% set icon_url = url_for('serve_icon', filename=record.__getattribute__(col)) %}
+                <div class="field-row">
+                    <img src="{{ icon_url }}" class="icon-preview" alt="Icon Preview">
+                    {{ record.__getattribute__(col) }}
+                    <br>
+                </div>
+            {% endif %}
+            
+            {% set column_type = record.__class__.__table__.columns[col].type %}
+            {# Определяем тип колонки #}
+            {% set col_type_name = column_type.__class__.__name__ if column_type.__class__.__name__ else '' %}
+            
+            {% if 'Boolean' in col_type_name %}
+                <div class="field-row">
+                <input type="checkbox" id="{{ col }}" name="{{ col }}" 
+                       {% if record.__getattribute__(col) %}checked{% endif %}>
+                    <label for="{{ col }}" style="margin:0">Активно</label>
+        </div>
+            {% elif 'Numeric' in col_type_name or 'Integer' in col_type_name %}
+                <input type="number" id="{{ col }}" name="{{ col }}" step="any"
+                       value="{{ record.__getattribute__(col) }}">
+            {% else %}
+                <textarea id="{{ col }}" name="{{ col }}">{{ record.__getattribute__(col) }}</textarea>
+            {% endif %}
+        </div>
+        {% endfor %}
+        
+        <button type="submit" class="btn submit-btn">💾 Сохранить изменения</button>
+    </form>
+</body>
+</html>
