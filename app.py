@@ -2,15 +2,18 @@ from flask import Flask, render_template, request, redirect, url_for, send_from_
 from sqlalchemy import create_engine, URL
 from sqlalchemy.orm import sessionmaker
 import os
+from dotenv import load_dotenv
 
-from models import Base, TotalBets, BetsConditions, DenyBets, MyBets, DenyLotNameParts
+from models import Base, BetsConditions, DenyBets, MyBets, DenyLotNameParts, MailHistory
+
+load_dotenv()
 
 # Конфигурация Flask
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'your-secret-key-here'  # Замените на свой ключ
 
 # Настройки подключения к БД (из main.py)
-url = URL.create('postgresql+psycopg2', username='postgres', password='098-=-', host='localhost', database='items')
+url = URL.create('postgresql+psycopg2', username='postgres', password=os.environ.get('db_pass'), host='localhost', database='items')
 engine = create_engine(url)
 SessionLocal = sessionmaker(bind=engine)
 
@@ -21,11 +24,11 @@ app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 
 # Словарь моделей для админки
 MODELS = {
-    'total_bets': TotalBets,
-    'my_bets': MyBets,
-    'bets_conditions': BetsConditions,
-    'deny_bets': DenyBets,
-    'deny_lot_name_parts': DenyLotNameParts,
+    str(MyBets.__table__): MyBets,
+    str(BetsConditions.__table__): BetsConditions,
+    str(DenyBets.__table__): DenyBets,
+    str(DenyLotNameParts.__table__): DenyLotNameParts,
+    str(MailHistory.__table__): MailHistory,
 }
 
 

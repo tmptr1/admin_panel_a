@@ -7,7 +7,7 @@
     <style>
         body {
             font-family: Arial, sans-serif;
-            max-width: 1200px;
+            max-width: 1800px;
             margin: 0 auto;
             padding: 20px;
             background-color: #f5f5f5;
@@ -33,23 +33,37 @@
         .btn-danger:hover {
             background-color: #c0392b;
         }
-        table {
+        
+        /* Адаптивная таблица */
+        .table-container {
             width: 100%;
-            border-collapse: collapse;
+            overflow-x: auto;
             background-color: white;
             border-radius: 8px;
-            overflow: hidden;
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
         }
+        
+        table {
+            width: 100%;
+            min-width: 600px; /* Минимальная ширина для удобства */
+            border-collapse: collapse;
+        }
+        
         th, td {
             padding: 12px;
             text-align: left;
             border-bottom: 1px solid #ddd;
+            white-space: nowrap; /* Предотвращаем перенос текста в ячейках */
         }
+        
         th {
             background-color: #3498db;
             color: white;
+            position: sticky;
+            top: 0;
+            z-index: 1;
         }
+        
         tr:hover { background-color: #f5f5f5; }
         .icon-img {
             width: 45px;
@@ -58,7 +72,15 @@
             border-radius: 4px;
         }
         .actions {
-            min-width: 150px;
+            min-width: 180px;
+            white-space: nowrap;
+        }
+        
+        /* Адаптивность для мобильных */
+        @media (max-width: 768px) {
+            body { padding: 10px; }
+            h1 { font-size: 24px; }
+            .btn { display: block; width: 100%; margin: 5px 0; text-align: center; }
         }
     </style>
 </head>
@@ -88,6 +110,7 @@
     </div>
     
     {% if records %}
+    <div class="table-container">
     <table>
         <thead>
             <tr>
@@ -105,7 +128,6 @@
                     {% if col == 'icon_path' and record.__getattribute__(col) %}
                         {% set icon_url = url_for('serve_icon', filename=record.__getattribute__(col)) %}
                         <img src="{{ icon_url }}" class="icon-img" alt="Icon">
-                        {{ record.__getattribute__(col) }}
                     {% else %}
                         {{ record.__getattribute__(col) }}
                     {% endif %}
@@ -132,6 +154,7 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
     {% else %}
     <p>В таблице нет записей.</p>
     {% endif %}

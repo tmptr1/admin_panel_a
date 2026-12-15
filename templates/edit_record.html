@@ -100,7 +100,7 @@
                 <div class="field-row">
                 <input type="checkbox" id="{{ col }}" name="{{ col }}" 
                        {% if record.__getattribute__(col) %}checked{% endif %}>
-                    <label for="{{ col }}" style="margin:0">Активно</label>
+                    <label for="{{ col }}" style="margin:0">True</label>
         </div>
             {% elif 'Numeric' in col_type_name or 'Integer' in col_type_name %}
                 <input type="number" id="{{ col }}" name="{{ col }}" step="any"
