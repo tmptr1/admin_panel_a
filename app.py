@@ -45,6 +45,14 @@ def index():
 def inv():
     return render_template('inv.html')
 
+@app.route('/log')
+def log():
+    with open(os.environ.get('log_path'), 'r', encoding='cp1251', errors="replace") as file:
+        # for line in file:
+        content = file.read()
+
+    return render_template('logs.html', content=content)
+
 
 @app.route('/table/<table_name>', methods=['GET', 'POST'])
 def table_view(table_name):
