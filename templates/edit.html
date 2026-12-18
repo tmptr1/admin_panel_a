@@ -125,7 +125,7 @@
                         {% if column.name == 'icon_path' and record.icon_path is not none  %}
                             <img src="{{ url_for('static', filename='imgs/item_icons/' + (record.icon_path.split('/')[-1] if '/' in record.icon_path else record.icon_path)) }}" class="icon-image">
                         {% endif %}
-                        <label for="{{ column.name }}">{{ column.name }}</label>
+                        <label for="{{ column.name }}" {% if column.name == 'max_percent' %}style="color:#68c122;"{% endif %}>{{ column.name }}</label>
                         {% if column.type|string == 'BOOLEAN' %}
                             <div class="checkbox-group">
                                 <!-- <input type="hidden" name="{{ column.name }}" value="0"> -->
@@ -141,6 +141,22 @@
                         {% else %}
                             <input type="text" id="{{ column.name }}" name="{{ column.name }}" 
                                    value="{{ record.__dict__[column.name] | default('') }}">
+                        {% endif %}
+                        
+                        <!-- Моментальный расчёт max_percent * min_price -->
+                        {% if column.name == 'max_percent' %}
+                            <p id='price_calc' style="color: #4f4f4f; font-size: 15px;font-weight: bold;"></p>
+                            <script>
+                                price_calc = document.getElementById('price_calc');
+                                min_price = document.getElementById('min_price');
+                                max_percent = document.getElementById('max_percent');
+                                min_price.addEventListener('input', calc);
+                                max_percent.addEventListener('input', calc);
+                                function calc() {
+                                    price_calc.textContent = Number((min_price.value * max_percent.value).toFixed(4));
+                                }
+                                calc();
+                            </script>
                         {% endif %}
                     </div>
                 {% endif %}
