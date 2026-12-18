@@ -84,9 +84,36 @@
         .btn-cancel:hover {
             background-color: #d32f2f;
         }
+
+                .nav-buttons {
+            margin-bottom: 20px;
+        }
+        
+        .nav-buttons a {
+            display: inline-block;
+            padding: 8px 16px;
+            margin-right: 5px;
+            background-color: #4c74af;
+            color: white;
+            text-decoration: none;
+            border-radius: 4px;
+        }
+        
+        .nav-buttons a:hover {
+            background-color: #4c74af;
+        }
+
     </style>
 </head>
 <body>
+    <div class="nav-buttons">
+    {% for name, label in [('bets_conditions', 'Условия ставок'), ('my_bets', 'Мои ставки'), ('deny_bets', 'Запрещенные ставки'), 
+                            ('deny_lot_name_parts', 'Запрещённые части названий'), ('mail_history', 'История почты')] %}
+        <a href="{{ url_for('table_view', table_name=name) }}">{{ label }}</a>
+    {% endfor %}
+    <a href="{{ url_for('inv') }}" style="background-color: #7cd6ff;">Info</a>
+    </div>
+
     <div class="form-container">
         <h1>Редактирование записи - {{ table_name }}</h1>
         <p>ID: {{ record.id }}</p>

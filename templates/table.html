@@ -23,14 +23,14 @@
             display: inline-block;
             padding: 8px 16px;
             margin-right: 5px;
-            background-color: #4CAF50;
+            background-color: #4c74af;
             color: white;
             text-decoration: none;
             border-radius: 4px;
         }
         
         .nav-buttons a:hover {
-            background-color: #45a049;
+            background-color: #4c74af;
         }
         
         .filters {
@@ -80,9 +80,9 @@
         }
         
         .pagination a.active {
-            background-color: #4CAF50;
+            background-color: #4c74af;
             color: white;
-            border: 1px solid #4CAF50;
+            border: 1px solid #4c74af;
         }
         
         table {
@@ -124,6 +124,7 @@
         }
         
         .btn-edit, .btn-delete {
+            font-size: 15px;
             padding: 6px 12px;
             border: none;
             border-radius: 4px;
@@ -157,6 +158,14 @@
             object-fit: contain;
             border-radius: 4px;
         }
+
+        .add-button {
+            padding: 8px;
+            background-color: green;
+            border-radius: 4px;
+            color: white;
+            text-decoration: none; 
+        }
     </style>
 </head>
 <body>
@@ -165,12 +174,66 @@
                                ('deny_lot_name_parts', 'Запрещённые части названий'), ('mail_history', 'История почты')] %}
             <a href="{{ url_for('table_view', table_name=name) }}">{{ label }}</a>
         {% endfor %}
+        <a href="{{ url_for('inv') }}" style="background-color: #7cd6ff;">Info</a>
     </div>
+
+    {% if table_name in ['deny_bets', 'deny_lot_name_parts'] %}
+    <a href="{{ url_for('add_record', table_name=table_name) }}" class="add-button">Добавить запись</a>
+    {% endif %}
 
     <h1>{{ table_label }} - Админка</h1>
 
     <!-- Фильтры -->
-     {% if table_name == 'mail_history' %}
+     {% if table_name == 'bets_conditions' %}
+    <div class="filters">
+        <form method="POST" action="{{ url_for('table_view', table_name=table_name) }}">
+            <input type="hidden" name="page" value="{{ current_page }}">
+
+            <!-- Поиск по названию -->
+            {% if 'name' in columns.keys() %}
+                <label>
+                    Поиск по названию:
+                    <input type="text" name="search" value="{{ search_term }}" placeholder="Введите часть названия...">
+                </label>
+            {% endif %}
+
+            <!-- Фильтр по ser. -->
+            {% if 'serv' in columns.keys() %}
+                <label>
+                    Фильтр по серв.:
+                    <select name="serv_filter">
+                        <option value="">Все</option>
+                        {% for val in serv_values %}
+                            <option value="{{ val }}" {% if serv_filter == val %}selected{% endif %}>{{ val }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+            {% endif %}
+
+            <!-- Фильтр по bet_deny -->
+            <label>
+                bet_deny:
+                <select name="bet_deny_filter">
+                    <option value="">Все</option>
+                    <option value="1" {% if bet_deny_filter == '1' %}selected{% endif %}>Да (true)</option>
+                    <option value="0" {% if bet_deny_filter == '0' %}selected{% endif %}>Нет (false)</option>
+                </select>
+            </label>
+
+            <!-- Фильтр по autosell -->
+            <label>
+                autosell:
+                <select name="autosell_filter">
+                    <option value="">Все</option>
+                    <option value="1" {% if autosell_filter == '1' %}selected{% endif %}>Да (true)</option>
+                    <option value="0" {% if autosell_filter == '0' %}selected{% endif %}>Нет (false)</option>
+                </select>
+            </label>
+
+            <button type="submit">Применить фильтры</button>
+        </form>
+    </div>
+     {% elif table_name == 'mail_history' %}
     <!-- Фильтрация по дате для таблицы MailHistory -->
     <div class="filters">
         <form method="POST" action="{{ url_for('table_view', table_name=table_name) }}">
@@ -316,8 +379,12 @@
                                     {% else %}
                                         {{ price | default('') }}
                                     {% endif %}
-                                {% elif column.name == 'my_bet' or column.name == 'bet_deny' or column.name == 'autosell' %}
-                                    {% if record.__dict__[column.name] %}✔{% else %}✘{% endif %}
+                                {% elif column.name in ['my_bet', 'bet_deny', 'autosell', 'price_check'] %}
+                                    {% if record.__dict__[column.name] %}
+                                        <span style="color:#1fda1f;">✔</span>
+                                    {% else %}
+                                        <span style="color:#c60000;">✘</span>
+                                    {% endif %}
                                 {% elif column.name in ['time', 'updated_time', 'time_check'] %}
                                     {{ record.__dict__[column.name] }}
                                 {% else %}
@@ -334,9 +401,9 @@
                         {% endif %}
                     {% endfor %}
                     <td class="actions">
-                        <a href="{{ url_for('edit_record', table_name=table_name, id=record.id) }}" class="btn-edit">Редактировать</a>
+                        <a href="{{ url_for('edit_record', table_name=table_name, id=record.id) }}" class="btn-edit">Edit</a>
                         <form method="POST" action="{{ url_for('delete_record', table_name=table_name, id=record.id) }}" style="display:inline;" onsubmit="return confirm('Удалить эту запись?');">
-                            <button type="submit" class="btn-delete">Удалить</button>
+                            <button type="submit" class="btn-delete">Del</button>
                         </form>
                     </td>
                 </tr>
@@ -349,7 +416,7 @@
     <!-- Пагинация -->
     <div class="pagination">
         {% for i in range(1, total_pages + 1) %}
-            <a href="{{ url_for('table_view', table_name=table_name, search=search_term, serv_filter=serv_filter, page=i) }}" 
+            <a href="{{ url_for('table_view', table_name=table_name, search=search_term, serv_filter=serv_filter, bet_deny_filter=bet_deny_filter, autosell_filter=autosell_filter, sort_by=sort_by, sort_order=sort_order, page=i) }}" 
                class="{% if current_page == i %}active{% endif %}">
                 {{ i }}
             </a>

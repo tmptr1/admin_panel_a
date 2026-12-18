@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Last inv</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        h1 {
+            color: #333;
+        }
+
+        .nav-buttons {
+            margin-bottom: 20px;
+        }
+        
+        .nav-buttons a {
+            display: inline-block;
+            padding: 8px 16px;
+            margin-right: 5px;
+            background-color: #4c74af;
+            color: white;
+            text-decoration: none;
+            border-radius: 4px;
+        }
+        
+        .nav-buttons a:hover {
+            background-color: #4c74af;
+        }
+        img {
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-buttons">
+    {% for name, label in [('bets_conditions', 'Условия ставок'), ('my_bets', 'Мои ставки'), ('deny_bets', 'Запрещенные ставки'), 
+                            ('deny_lot_name_parts', 'Запрещённые части названий'), ('mail_history', 'История почты')] %}
+        <a href="{{ url_for('table_view', table_name=name) }}">{{ label }}</a>
+    {% endfor %}
+    </div>
+
+    <div>
+        {% for s in ['К', 'Ф', 'М'] %}
+            <h1>{{s}}</h1>
+            <img src="{{ url_for('static', filename='imgs/'+s+'.png') }}" alt="">
+        {% endfor %}
+    </div>
+
+</body>
+</html>

@@ -41,6 +41,11 @@ MAIL_VALUES = ['sold', 'win']
 def index():
     return redirect(url_for('table_view', table_name='bets_conditions'))
 
+@app.route('/inv')
+def inv():
+    return render_template('inv.html')
+
+
 @app.route('/table/<table_name>', methods=['GET', 'POST'])
 def table_view(table_name):
     if table_name not in TABLES:
@@ -58,6 +63,10 @@ def table_view(table_name):
     sort_by = request.args.get('sort_by', '')
     sort_order = request.args.get('sort_order', 'asc')
     mail_filter = request.form.get('mail_filter') or request.args.get('mail_filter', '')
+
+    # Boolean-фильтры для таблицы bets_conditions
+    bet_deny_filter = request.form.get('bet_deny_filter') or request.args.get('bet_deny_filter', '')
+    autosell_filter = request.form.get('autosell_filter') or request.args.get('autosell_filter', '')
     
     # Дополнительные параметры фильтрации по дате
     date_field_name = None
@@ -88,6 +97,16 @@ def table_view(table_name):
         # Фильтрация по serv (если есть поле)
         if hasattr(model_class, 'serv') and serv_filter in SERV_VALUES:
             query = query.where(model_class.serv == serv_filter)
+
+        # Фильтрация по boolean полям для bets_conditions
+        if table_name == 'bets_conditions':
+            # bet_deny: '1' → true, '0' → false, '' → не фильтровать
+            if bet_deny_filter in ['1', '0']:
+                query = query.where(model_class.bet_deny == (bet_deny_filter == '1'))
+            
+        # autosell: аналогично
+        if autosell_filter in ['1', '0']:
+            query = query.where(model_class.autosell == (autosell_filter == '1'))
 
         # Фильтрация по mail_type (если есть поле)
         if hasattr(model_class, 'mail_type') and mail_filter in MAIL_VALUES:
@@ -151,15 +170,15 @@ def table_view(table_name):
         search_term=search_term,
         serv_filter=serv_filter,
         mail_filter=mail_filter,
+        bet_deny_filter=bet_deny_filter,
+        autosell_filter=autosell_filter,
         sort_by=sort_by,
         sort_order=sort_order,
         current_page=page,
         total_pages=total_pages,
         sortable_fields=SORTABLE_FIELDS[table_name],
         serv_values=SERV_VALUES,
-        mail_values=MAIL_VALUES,
-        date_field_name=date_field_name,
-        date_start=date_start
+        mail_values=MAIL_VALUES
     )
 
 
@@ -246,6 +265,61 @@ def delete_record(table_name, id):
     
     return redirect(url_for('table_view', table_name=table_name))
 
+
+@app.route('/add/<table_name>', methods=['GET', 'POST'])
+def add_record(table_name):
+    if table_name not in TABLES:
+        flash(f'Таблица {table_name} не найдена')
+        return redirect(url_for('index'))
+    
+    model_class = TABLES[table_name]
+    session = session_factory()
+    
+    try:
+        # Проверяем, что таблицы поддерживают добавление
+        if table_name in ['deny_bets', 'deny_lot_name_parts']:
+            if request.method == 'POST':
+                # Создаем новую запись из формы
+                new_record = model_class()
+                
+                for field in model_class.__table__.columns.keys():
+                    if field != 'id':  # ID не задается при добавлении
+                        value = request.form.get(field)
+                        
+                        # Конвертируем значения в нужные типы
+                        try:
+                            column_type = type(getattr(model_class, field).type).__name__
+                            
+                            if value is None or value == '':
+                                setattr(new_record, field, None)
+                            elif column_type == 'Boolean':
+                                setattr(new_record, field, value == 'on' or value.lower() == 'true')
+                            elif column_type in ['Integer', 'Numeric', 'REAL']:
+                                try:
+                                    setattr(new_record, field, float(value) if '.' in str(value) else int(value))
+                                except ValueError:
+                                    pass
+                            elif column_type == 'String':
+                                setattr(new_record, field, value)
+                        
+                        except Exception as e:
+                            print(f"Ошибка при конвертации поля {field}: {e}")
+                
+                session.add(new_record)
+                session.commit()
+                flash('Запись успешно добавлена')
+                return redirect(url_for('table_view', table_name=table_name))
+            
+            # Для GET-запроса просто возвращаем форму добавления
+            return render_template('add.html', table_name=table_name, model_class=model_class)
+        else:
+            flash(f'Добавление записей недоступно для таблицы {table_name}')
+            return redirect(url_for('table_view', table_name=table_name))
+    
+    finally:
+        session.close()
+
+
 if __name__ == '__main__':
-    # app.run(debug=True)
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    app.run(debug=True)
+    # app.run(host="0.0.0.0", port=5000, debug=True)
