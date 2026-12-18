@@ -1,5 +1,5 @@
 from flask import Flask, render_template, request, redirect, url_for, flash
-from sqlalchemy import create_engine, URL, select, func
+from sqlalchemy import create_engine, URL, select, func, update
 from sqlalchemy.orm import sessionmaker
 from models import Base, BetsConditions, MyBets, DenyBets, DenyLotNameParts, MailHistory
 from dotenv import load_dotenv
@@ -272,6 +272,27 @@ def delete_record(table_name, id):
         session.close()
     
     return redirect(url_for('table_view', table_name=table_name))
+
+@app.route('/deny_record/<int:id>', methods=['POST'])
+def deny_record(id):
+    # model_class = TABLES[table_name]
+    session = session_factory()
+    
+    try:
+        record = session.get(BetsConditions, id)
+        if record:
+            # session.delete(record)
+            session.execute(update(BetsConditions).where(BetsConditions.id == id).values(bet_deny=True))
+            session.add(DenyBets(name=record.name, color=record.color))
+            session.commit()
+            flash('Запись запрещена')
+        else:
+            flash('Запись не найдена')
+    
+    finally:
+        session.close()
+    
+    return redirect(url_for('table_view', table_name='bets_conditions'))
 
 
 @app.route('/add/<table_name>', methods=['GET', 'POST'])

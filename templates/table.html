@@ -406,6 +406,11 @@
                         <form method="POST" action="{{ url_for('delete_record', table_name=table_name, id=record.id) }}" style="display:inline;" onsubmit="return confirm('Удалить эту запись?');">
                             <button type="submit" class="btn-delete">Del</button>
                         </form>
+                        {% if table_name == 'bets_conditions' %}
+                            <form method="POST" action="{{ url_for('deny_record', id=record.id) }}" style="display:inline;" >
+                                <button type="submit" class="btn-delete" style="background-color: #ff9430;">Deny</button>
+                            </form>
+                        {% endif %}
                     </td>
                 </tr>
                 {% else %}
