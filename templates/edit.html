@@ -153,7 +153,7 @@
                                 min_price.addEventListener('input', calc);
                                 max_percent.addEventListener('input', calc);
                                 function calc() {
-                                    price_calc.textContent = Number((min_price.value * max_percent.value).toFixed(4));
+                                    price_calc.textContent = Number((min_price.value * max_percent.value).toFixed(4))/100;
                                 }
                                 calc();
                             </script>
