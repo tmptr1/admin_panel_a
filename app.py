@@ -1,196 +1,251 @@
-from flask import Flask, render_template, request, redirect, url_for, send_from_directory
-from sqlalchemy import create_engine, URL
+from flask import Flask, render_template, request, redirect, url_for, flash
+from sqlalchemy import create_engine, URL, select, func
 from sqlalchemy.orm import sessionmaker
-import os
+from models import Base, BetsConditions, MyBets, DenyBets, DenyLotNameParts, MailHistory
 from dotenv import load_dotenv
-
-from models import Base, BetsConditions, DenyBets, MyBets, DenyLotNameParts, MailHistory
+import os
 
 load_dotenv()
 
-# Конфигурация Flask
-app = Flask(__name__)
-app.config['SECRET_KEY'] = 'your-secret-key-here'  # Замените на свой ключ
-
-# Настройки подключения к БД (из main.py)
 url = URL.create('postgresql+psycopg2', username='postgres', password=os.environ.get('db_pass'), host='localhost', database='items')
 engine = create_engine(url)
-SessionLocal = sessionmaker(bind=engine)
+session_factory = sessionmaker(engine)
 
-# Путь к папке с изображениями
-UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'imgs', 'item_icons')
-app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+app = Flask(__name__)
+app.secret_key = 'your-secret-key-here'  # Для сообщений flash
 
-
-# Словарь моделей для админки
-MODELS = {
-    str(MyBets.__table__): MyBets,
-    str(BetsConditions.__table__): BetsConditions,
-    str(DenyBets.__table__): DenyBets,
-    str(DenyLotNameParts.__table__): DenyLotNameParts,
-    str(MailHistory.__table__): MailHistory,
+# Модель для админки
+TABLES = {
+    'bets_conditions': BetsConditions,
+    'my_bets': MyBets,
+    'deny_bets': DenyBets,
+    'deny_lot_name_parts': DenyLotNameParts,
+    'mail_history': MailHistory
 }
 
+# Поля для сортировки (только числовые и datetime)
+SORTABLE_FIELDS = {
+    'bets_conditions': ['avg_price', 'min_price', 'last_price', 'sold_count', 'max_bet_price', 'max_percent'],
+    'my_bets': ['avg_price', 'bet', 'buy'],
+    'deny_bets': [],  # Только текстовые поля, не сортируем
+    'deny_lot_name_parts': [],
+    'mail_history': ['price', 'count']
+}
 
-# Класс для представления модели в шаблоне
-class ModelAdmin:
-    def __init__(self, model_class):
-        self.model = model_class
-        self.table_name = model_class.__tablename__
-        # Получаем колонки и их типы (простая реализация)
-        self.columns = []
-        for col in model_class.__table__.columns:
-            self.columns.append({
-                'name': col.name,
-                'type': str(col.type),
-                'primary_key': col.primary_key
-            })
+# Допустимые значения для serv
+SERV_VALUES = ['К', 'Ф', 'М']
 
-# Создаём экземпляры для каждой модели
-ADMIN_MODELS = {name: ModelAdmin(cls) for name, cls in MODELS.items()}
-
+MAIL_VALUES = ['sold', 'win']
 
 @app.route('/')
 def index():
-    """Главная страница со списком таблиц"""
-    return render_template('index.html', models=ADMIN_MODELS)
+    return redirect(url_for('table_view', table_name='bets_conditions'))
 
-
-@app.route('/table/<table_name>')
-def view_table(table_name):
-    """Просмотр записей в таблице"""
-    if table_name not in MODELS:
-        return "Таблица не найдена", 404
+@app.route('/table/<table_name>', methods=['GET', 'POST'])
+def table_view(table_name):
+    if table_name not in TABLES:
+        flash(f'Таблица {table_name} не найдена')
+        return redirect(url_for('index'))
     
-    session = SessionLocal()
+    model_class = TABLES[table_name]
+    page = request.args.get('page', 1, type=int)
+    per_page = 50
+    offset = (page - 1) * per_page
+    
+    # Инициализация параметров фильтрации и сортировки
+    search_term = request.form.get('search') or request.args.get('search', '')
+    serv_filter = request.form.get('serv_filter') or request.args.get('serv_filter', '')
+    sort_by = request.args.get('sort_by', '')
+    sort_order = request.args.get('sort_order', 'asc')
+    mail_filter = request.form.get('mail_filter') or request.args.get('mail_filter', '')
+    
+    # Дополнительные параметры фильтрации по дате
+    date_field_name = None
+    date_start = None
+    
+    if table_name == 'mail_history':
+        date_field_name = 'time'
+        date_start_str = request.form.get('date_start') or request.args.get('date_start', '')
+        if date_start_str:
+            try:
+                from datetime import datetime
+                date_start = datetime.fromisoformat(date_start_str)
+            except ValueError:
+                pass
+    
+    session = session_factory()
+    
     try:
-        model_class = MODELS[table_name]
+        # Формируем запрос
+        query = select(model_class)
+
+        # Применяем фильтры
         
-        # Получаем возможные значения для поля serv (если оно есть)
-        serv_values = ['К', 'Ф', 'М']
+        # Поиск по name (если есть поле name)
+        if hasattr(model_class, 'name') and search_term:
+            query = query.where(func.lower(model_class.name).contains(search_term.lower()))
         
-        # Получаем текущий фильтр
-        selected_serv = request.args.get('serv')
+        # Фильтрация по serv (если есть поле)
+        if hasattr(model_class, 'serv') and serv_filter in SERV_VALUES:
+            query = query.where(model_class.serv == serv_filter)
+
+        # Фильтрация по mail_type (если есть поле)
+        if hasattr(model_class, 'mail_type') and mail_filter in MAIL_VALUES:
+            query = query.where(model_class.mail_type == mail_filter)
         
-        # Формируем запрос с учетом фильтра
-        query = session.query(model_class)
-        if selected_serv:
-            query = query.filter(model_class.serv == selected_serv)
+        # Сортировка (только для числовых и datetime полей)
+        if sort_by and hasattr(model_class, sort_by):
+            column = getattr(model_class, sort_by)
             
-        records = query.all()
+            # Проверяем тип поля
+            try:
+                # Для сортировки используем func.lower() только для строк
+                # Сначала отдельная сортировка для max_bet_price (вместо значения в БД: min_price * max_percent)
+                if column.name == 'max_bet_price':
+                    if sort_order == 'desc':
+                        query = query.order_by((model_class.min_price * model_class.max_percent).desc())
+                    else:
+                        query = query.order_by((model_class.min_price * model_class.max_percent).asc())
+                else:
+                    if sort_order == 'desc':
+                        query = query.order_by(column.desc())
+                    else:
+                        query = query.order_by(column.asc())
+            except Exception as e:
+                print(f"Ошибка при сортировке: {e}")
+
+        # Фильтрация по дате для BetsConditions
+        if table_name == 'bets_conditions':
+            query = query.order_by(model_class.updated_time.desc())
+
+        # Фильтрация по дате для MyBets
+        if table_name == 'my_bets':
+            query = query.order_by(model_class.time)
+
+                # Фильтрация по дате для MailHistory
+        if table_name == 'mail_history':
+            if date_start and hasattr(model_class, 'time'):
+                query = query.where(model_class.time >= date_start).order_by(model_class.time.desc())
+            else: 
+                query = query.order_by(model_class.time.desc())
         
-        # Получаем колонки
-        columns = []
-        for col in model_class.__table__.columns:
-            columns.append(col.name)
-            
-        return render_template('view_table.html', 
-                            table_name=table_name,
-                            records=records,
-                            columns=columns,
-                            admin_model=ADMIN_MODELS[table_name],
-                            serv_values=serv_values,
-                            selected_serv=selected_serv)
+        # Пагинация
+        results = session.execute(query.offset(offset).limit(per_page)).scalars().all()
+        total_count = session.execute(select(func.count()).select_from(model_class)).scalar()
+        
+        # Получаем колонки модели для отображения в таблице
+        columns = model_class.__table__.columns
+        
+        # Рассчитываем количество страниц
+        total_pages = (total_count + per_page - 1) // per_page if total_count > 0 else 1
+        
     finally:
         session.close()
+    
+    return render_template(
+        'table.html',
+        table_name=table_name,
+        table_label=model_class.__tablename__,
+        records=results,
+        columns=columns,
+        search_term=search_term,
+        serv_filter=serv_filter,
+        mail_filter=mail_filter,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        current_page=page,
+        total_pages=total_pages,
+        sortable_fields=SORTABLE_FIELDS[table_name],
+        serv_values=SERV_VALUES,
+        mail_values=MAIL_VALUES,
+        date_field_name=date_field_name,
+        date_start=date_start
+    )
 
 
-@app.route('/edit/<table_name>/<int:record_id>', methods=['GET', 'POST'])
-def edit_record(table_name, record_id):
-    """Редактирование записи"""
-    if table_name not in MODELS:
-        return "Таблица не найдена", 404
+@app.route('/edit/<table_name>/<int:id>', methods=['GET', 'POST'])
+def edit_record(table_name, id):
+    if table_name not in TABLES:
+        flash(f'Таблица {table_name} не найдена')
+        return redirect(url_for('index'))
     
-    # Получаем параметр фильтра
-    selected_serv = request.args.get('serv')
+    model_class = TABLES[table_name]
+    session = session_factory()
     
-    session = SessionLocal()
     try:
-        model_class = MODELS[table_name]
-        record = session.query(model_class).filter_by(id=record_id).first()
-        
+        record = session.get(model_class, id)
         if not record:
-            return "Запись не найдена", 404
+            flash('Запись не найдена')
+            return redirect(url_for('table_view', table_name=table_name))
         
-        # Получаем колонки
-        columns = []
-        for col in model_class.__table__.columns:
-            columns.append(col.name)
-            
         if request.method == 'POST':
-            # Обновляем поля из формы
-            for col_name in columns:
-                if col_name == 'id':  # ID не меняем
-                    continue
+            # Получаем список полей для обновления
+            for field in model_class.__table__.columns.keys():
+                if field != 'id':  # ID менять нельзя
+                    value = request.form.get(field)
                     
-                value = request.form.get(col_name)
-                
-                # Получаем тип колонки
-                column_type_obj = model_class.__table__.columns[col_name].type
-                
-                # Обработка boolean полей
-                if hasattr(column_type_obj, '__class__') and 'Boolean' in str(column_type_obj.__class__.__name__):
-                    record.__setattr__(col_name, value == 'on')
-                # Обработка числовых полей (NUMERIC, INTEGER)
-                elif 'Numeric' in str(type(column_type_obj)) or 'Integer' in str(type(column_type_obj)):
+                    # Конвертируем значения в нужные типы
                     try:
-                        if value is None or value == '':
-                            record.__setattr__(col_name, None)
-                        else:
-                            # Проверяем наличие точки для определения float
-                            if '.' in str(value):
-                                record.__setattr__(col_name, float(value))
-                            else:
-                                record.__setattr__(col_name, int(value))
-                    except (ValueError, TypeError):
-                        pass  # Оставляем старое значение при ошибке
-                # Обработка строковых полей и остальных типов
-                else:
-                    record.__setattr__(col_name, value)
+                        column_type = type(getattr(model_class, field).type).__name__
+                        print(column_type, field, value)
+                        
+                        
+                        if column_type == 'Boolean':
+                            setattr(record, field, bool(value))
+                        elif value is None or value == '':
+                            setattr(record, field, None)
+                        elif column_type in ['Integer', 'Numeric', 'REAL']:
+                            try:
+                                setattr(record, field, float(value) if '.' in str(value) else int(value))
+                            except ValueError:
+                                # Если не удалось преобразовать в число, оставляем старое значение
+                                pass
+                        elif column_type == 'String':
+                            setattr(record, field, value)
+                        elif column_type == 'DateTime':
+                            if value:
+                                try:
+                                    from datetime import datetime
+                                    setattr(record, field, datetime.fromisoformat(value))
+                                except ValueError:
+                                    pass
+                    
+                    except Exception as e:
+                        print(f"Ошибка при конвертации поля {field}: {e}")
             
             session.commit()
-            
-            # Сохраняем параметр фильтра при перенаправлении
-            params = {}
-            if selected_serv:
-                params['serv'] = selected_serv
-            
-            return redirect(url_for('view_table', table_name=table_name, **params) if params else url_for('view_table', table_name=table_name))
+            flash('Запись успешно обновлена')
+            return redirect(url_for('table_view', table_name=table_name))
         
-        # GET-запрос - передаем параметр фильтра в шаблон
-        return render_template('edit_record.html',
-                            table_name=table_name,
-                            record=record,
-                            columns=columns,
-                            selected_serv=selected_serv)
+        # Для GET-запроса просто возвращаем форму редактирования
+        return render_template('edit.html', table_name=table_name, record=record)
+    
     finally:
         session.close()
 
-
-@app.route('/delete/<table_name>/<int:record_id>', methods=['POST'])
-def delete_record(table_name, record_id):
-    """Удаление записи"""
-    if table_name not in MODELS:
-        return "Таблица не найдена", 404
+@app.route('/delete/<table_name>/<int:id>', methods=['POST'])
+def delete_record(table_name, id):
+    if table_name not in TABLES:
+        flash(f'Таблица {table_name} не найдена')
+        return redirect(url_for('index'))
     
-    session = SessionLocal()
+    model_class = TABLES[table_name]
+    session = session_factory()
+    
     try:
-        model_class = MODELS[table_name]
-        record = session.query(model_class).filter_by(id=record_id).first()
-        
+        record = session.get(model_class, id)
         if record:
             session.delete(record)
             session.commit()
+            flash('Запись удалена')
+        else:
+            flash('Запись не найдена')
     
-        return redirect(url_for('view_table', table_name=table_name))
     finally:
         session.close()
-
-
-@app.route('/static/imgs/item_icons/<filename>')
-def serve_icon(filename):
-    """Отдача изображений"""
-    return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
+    
+    return redirect(url_for('table_view', table_name=table_name))
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    # app.run(debug=True)
+    app.run(host="0.0.0.0", port=5000, debug=True)

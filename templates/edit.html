@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Редактирование записи - {{ table_name }}</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        h1 {
+            color: #333;
+        }
+        
+        .form-container {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            border-radius: 5px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        
+        input[type="text"], 
+        input[type="number"],
+        input[type="datetime-local"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+        }
+        
+        .checkbox-group input {
+            margin-right: 5px;
+        }
+        
+        .form-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+       }
+        
+        .btn-save, .btn-cancel {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        
+        .btn-save {
+            background-color: #4CAF50;
+            color: white;
+        }
+        
+        .btn-cancel {
+            background-color: #f44336;
+            color: white;
+        }
+        
+        .btn-save:hover {
+            background-color: #45a049;
+        }
+        
+        .btn-cancel:hover {
+            background-color: #d32f2f;
+        }
+    </style>
+</head>
+<body>
+    <div class="form-container">
+        <h1>Редактирование записи - {{ table_name }}</h1>
+        <p>ID: {{ record.id }}</p>
+        
+        <form method="POST" action="{{ url_for('edit_record', table_name=table_name, id=record.id) }}">
+            {% for column in record.__table__.columns %}
+                {% if column.name != 'id' %}
+                    <div class="form-group">
+                        {% if column.name == 'icon_path' and record.icon_path is not none  %}
+                            <img src="{{ url_for('static', filename='imgs/item_icons/' + (record.icon_path.split('/')[-1] if '/' in record.icon_path else record.icon_path)) }}" class="icon-image">
+                        {% endif %}
+                        <label for="{{ column.name }}">{{ column.name }}</label>
+                        {% if column.type|string == 'BOOLEAN' %}
+                            <div class="checkbox-group">
+                                <!-- <input type="hidden" name="{{ column.name }}" value="0"> -->
+                                <input type="checkbox" name="{{ column.name }}" 
+                                       value="1" {{ "checked" if record.__dict__[column.name] else "" }} style="width: 18px; height: 18px;">
+                            </div>
+                        {% elif column.type|string in ['INTERGER', 'NUMERIC', 'REAL'] %}
+                            <input type="number" step="any" id="{{ column.name }}" name="{{ column.name }}" 
+                                   value="{{ record.__dict__[column.name] if record.__dict__[column.name] is not none else '' }}">
+                        {% elif column.type|string == 'DATETIME' %}
+                            <input type="datetime-local" id="{{ column.name }}" name="{{ column.name }}"
+                                   value="{{ record.__dict__[column.name].strftime('%Y-%m-%dT%H:%M') if record.__dict__[column.name] else '' }}">
+                        {% else %}
+                            <input type="text" id="{{ column.name }}" name="{{ column.name }}" 
+                                   value="{{ record.__dict__[column.name] | default('') }}">
+                        {% endif %}
+                    </div>
+                {% endif %}
+            {% endfor %}
+            
+            <div class="form-actions">
+                <button type="submit" class="btn-save">Сохранить</button>
+                <a href="{{ url_for('table_view', table_name=table_name) }}" class="btn-cancel">Отмена</a>
+            </div>
+        </form>
+    </div>
+</body>
+</html>
